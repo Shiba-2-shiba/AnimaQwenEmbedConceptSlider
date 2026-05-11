@@ -1,0 +1,14 @@
+[project]
+name = "anima-qwen-embed-concept-slider"
+description = "Qwen hidden-state concept slider conditioning node for Anima models in ComfyUI."
+version = "0.1.0"
+license = { text = "MIT" }
+
+[project.urls]
+Repository = "https://github.com/Shiba-2-shiba/AnimaQwenEmbedConceptSlider"
+
+[tool.comfy]
+PublisherId = "anima-qwen-embed-concept-slider"
+DisplayName = "Anima Qwen Embed Concept Slider"
+Icon = ""
+includes = []

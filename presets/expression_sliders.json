@@ -1,0 +1,46 @@
+[
+  {
+    "name": "smile_intensity",
+    "display_name": "Smile Intensity",
+    "category": "expression",
+    "positive": "big smile, cheerful expression, clear smiling mouth",
+    "negative": "neutral expression, relaxed mouth, composed face",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Simple first-pass expression slider."
+  },
+  {
+    "name": "anger_intensity",
+    "display_name": "Anger Intensity",
+    "category": "expression",
+    "positive": "angry expression, intense glare, furrowed eyebrows, tense mouth",
+    "negative": "calm expression, relaxed eyes, soft eyebrows, relaxed mouth",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Can affect eyebrows and mouth strongly; start at low absolute values."
+  },
+  {
+    "name": "emotion_valence",
+    "display_name": "Emotion Valence",
+    "category": "expression",
+    "positive": "bright happy expression, cheerful mood, lively eyes, warm face",
+    "negative": "gloomy expression, melancholic mood, subdued face, weary eyes",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Broader mood direction than smile intensity."
+  },
+  {
+    "name": "blush_intensity",
+    "display_name": "Blush Intensity",
+    "category": "expression",
+    "positive": "visible cheek blush, rosy cheeks, flushed cheeks, warm cheek color",
+    "negative": "clear cheeks, even cheek color, natural skin tone, smooth cheek color",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Primarily affects cheek color."
+  }
+]

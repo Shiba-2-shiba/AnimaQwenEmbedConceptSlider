@@ -1,0 +1,35 @@
+[
+  {
+    "name": "line_weight",
+    "display_name": "Line Weight",
+    "category": "style",
+    "positive": "bold outlines, thick lineart, strong contour lines",
+    "negative": "thin lineart, delicate outlines, fine contour lines",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "A simple style/control slider for line thickness."
+  },
+  {
+    "name": "pastel_tone",
+    "display_name": "Pastel Tone",
+    "category": "style",
+    "positive": "pastel colors, soft color palette, light gentle tones, pastel shading",
+    "negative": "rich colors, bold color palette, saturated tones, deeper color accents",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Positive values soften saturation; negative values deepen color."
+  },
+  {
+    "name": "outfit_decoration",
+    "display_name": "Outfit Decoration",
+    "category": "style",
+    "positive": "ornate outfit, detailed trim, decorative embroidery, patterned fabric",
+    "negative": "plain outfit, simple design, minimal trim, clean fabric",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Can alter clothing detail without changing the whole composition."
+  }
+]

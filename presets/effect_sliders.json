@@ -1,0 +1,57 @@
+[
+  {
+    "name": "smoke_density",
+    "display_name": "Smoke Density",
+    "category": "effect",
+    "positive": "dense smoke, thick smoke clouds, opaque smoke plume, heavy smoke layers",
+    "negative": "thin smoke, light smoke wisps, transparent smoke plume",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Good first effect slider because visual density is easy to compare."
+  },
+  {
+    "name": "flame_intensity",
+    "display_name": "Flame Intensity",
+    "category": "effect",
+    "positive": "intense roaring flames, tall fire plume, bright burning fire, strong fire glow",
+    "negative": "small weak flames, low fire, soft fire glow, gentle burning fire",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Can also change brightness and contrast."
+  },
+  {
+    "name": "particle_amount",
+    "display_name": "Particle Amount",
+    "category": "effect",
+    "positive": "many glowing particles, dense floating motes, abundant light specks, particle-filled air",
+    "negative": "few glowing particles, sparse floating motes, minimal light specks, mostly clear air",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Useful for atmosphere and magic scenes."
+  },
+  {
+    "name": "fog_density",
+    "display_name": "Fog Density",
+    "category": "effect",
+    "positive": "dense fog, thick mist, obscured distance, soft foggy atmosphere",
+    "negative": "light fog, thin mist, crisp atmosphere",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "May reduce background detail at high positive values."
+  },
+  {
+    "name": "rain_intensity",
+    "display_name": "Rain Intensity",
+    "category": "effect",
+    "positive": "heavy rain, dense rainfall, strong rain streaks, wet rainy atmosphere",
+    "negative": "light rain, sparse raindrops, soft rain streaks, gentle rainy atmosphere",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Works best when the base prompt already allows rain."
+  }
+]

@@ -1,0 +1,46 @@
+[
+  {
+    "name": "mature_face",
+    "display_name": "Mature Face",
+    "category": "face",
+    "positive": "mature adult facial features, defined cheekbones, sharp facial contour, refined face",
+    "negative": "young girl, soft youthful facial features, rounded cheeks, soft facial contour, gentle face",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Use for adult/younger facial structure checks. Keep prompts age-safe and avoid childlike framing."
+  },
+  {
+    "name": "age_subtle",
+    "display_name": "Age Subtle",
+    "category": "face",
+    "positive": "older adult face, subtle nasolabial folds, fine facial lines, mature facial structure",
+    "negative": "younger adult face, smooth skin, soft facial features, early adult appearance",
+    "default_weight": 0.0,
+    "min_weight": -1.25,
+    "max_weight": 1.25,
+    "notes": "Subtle adult age direction for portraits."
+  },
+  {
+    "name": "face_roundness",
+    "display_name": "Face Roundness",
+    "category": "face",
+    "positive": "round face, soft cheeks, gentle facial contour",
+    "negative": "angular face, sharp jawline, defined facial contour",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Positive values round the face; negative values sharpen the contour."
+  },
+  {
+    "name": "eye_openness",
+    "display_name": "Eye Openness",
+    "category": "face",
+    "positive": "wide open eyes, alert eyes, raised eyelids",
+    "negative": "half-closed eyes, relaxed eyelids, narrow eyes",
+    "default_weight": 0.0,
+    "min_weight": -1.5,
+    "max_weight": 1.5,
+    "notes": "Useful for expression and gaze intensity sweeps."
+  }
+]
