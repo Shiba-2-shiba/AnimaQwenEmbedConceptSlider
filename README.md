@@ -29,6 +29,22 @@ direction = Qwen(positive_concept) - Qwen(negative_concept)
 
 - `guided_conditioning`
 
+### Token-targeted ノード
+
+`Anima Qwen Targeted Embed Concept Slider`
+
+既存ノード互換を保ったまま、concept direction を指定 token 範囲へ局所適用するノードです。
+
+追加入力:
+
+- `target_mode`
+- `target_ratio`
+- `target_start_ratio`
+- `target_end_ratio`
+- `mask_floor`
+
+`target_mode: all` は既存ノード相当です。人物関係・役割・構図のような概念は `range` や `soft_prefix_decay`、画風・色味・全体雰囲気は `all` から試してください。
+
 ## インストール
 
 ComfyUI の `custom_nodes` ディレクトリに、このリポジトリを clone してください。
@@ -50,7 +66,7 @@ git clone https://github.com/Shiba-2-shiba/AnimaQwenEmbedConceptSlider.git
 
 プリセットの prompt を、通常の positive prompt に混ぜないでください。通常の生成プロンプトは別の `CLIPTextEncode` に入れ、その出力を `base_conditioning` へ接続します。
 
-同梱プリセットは CLIP slider の preset 形式に合わせており、`face`、`expression`、`effect`、`style` カテゴリを含みます。
+同梱プリセットは CLIP slider の preset 形式に合わせており、`face`、`expression`、`effect`、`style`、`relation` カテゴリを含みます。
 
 ## Direction Mode
 
@@ -85,11 +101,18 @@ debug 用 workflow は、conditioning 経路が効いているかを確認しや
 - `examples/anima_qwen_embed_concept_slider_default.json`
 - `examples/anima_qwen_embed_concept_slider_debug.json`
 - `examples/anima_qwen_embed_concept_slider_preset.json`
+- `examples/anima_qwen_target_mask_comparison.json`
+- `examples/anima_qwen_relation_slider_targeted.json`
 
 ## 開発メモ
 
 - `docs/implementation-notes.md` - 実装方針と MVP メモ
 - `docs/validation-notes.md` - 現在の検証状況、推奨 workflow、残りの確認項目
+- `docs/token-targeting.md` - targeted ノードと token mask の使い方
+- `docs/preset-evaluation.md` - preset 評価観点
+- `docs/refactoring-plan.md` - token target mask リファクタリング計画
+- `docs/refactoring-progress.md` - リファクタリング進捗
+- `docs/refactoring-tasks.md` - 実装チェックリスト
 
 ## テスト
 

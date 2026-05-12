@@ -8,6 +8,7 @@ PRESET_FILES = {
     "expression": "expression_sliders.json",
     "effect": "effect_sliders.json",
     "style": "style_sliders.json",
+    "relation": "relation_sliders.json",
 }
 REQUIRED_FIELDS = {
     "name",
@@ -114,4 +115,3 @@ def get_preset(category, slider_name):
     raise RuntimeError(
         f"Slider preset not found: category={selected_category}, slider_name={selected_name}"
     )
-

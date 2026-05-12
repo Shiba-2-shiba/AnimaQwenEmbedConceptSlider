@@ -1,0 +1,35 @@
+[
+  {
+    "name": "relation_closeness",
+    "display_name": "Relation Closeness",
+    "category": "relation",
+    "positive": "two adult characters standing close together, familiar relationship, natural mutual interaction, warm closeness",
+    "negative": "two adult characters standing apart, distant relationship, no interaction, emotionally separate",
+    "default_weight": 0.0,
+    "min_weight": -2.0,
+    "max_weight": 2.0,
+    "notes": "Relationship slider for closeness and mutual interaction. Recommended target_mode: range, target_start_ratio: 0.05, target_end_ratio: 0.35, mask_floor: 0.05."
+  },
+  {
+    "name": "friendship_intimacy",
+    "display_name": "Friendship Intimacy",
+    "category": "relation",
+    "positive": "two adult friends interacting naturally, relaxed friendly closeness, shared attention, comfortable body language",
+    "negative": "two adult strangers not interacting, separate attention, distant body language, no social connection",
+    "default_weight": 0.0,
+    "min_weight": -2.0,
+    "max_weight": 2.0,
+    "notes": "Keeps the axis on friendly social closeness. Recommended target_mode: range or soft_prefix_decay."
+  },
+  {
+    "name": "protective_relation",
+    "display_name": "Protective Relation",
+    "category": "relation",
+    "positive": "one adult character protectively standing near another adult character, caring relationship, attentive posture",
+    "negative": "two adult characters standing independently, no protective gesture, neutral relationship",
+    "default_weight": 0.0,
+    "min_weight": -2.0,
+    "max_weight": 2.0,
+    "notes": "May affect pose and composition. Recommended target_mode: range, with prompt relationship block near the front."
+  }
+]

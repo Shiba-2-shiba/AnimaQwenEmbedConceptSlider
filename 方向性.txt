@@ -1,0 +1,406 @@
+会話内容を踏まえると、焦点は概念方向そのものより「どのtoken範囲へ局所的に注入するか」に移っています。既存ノード互換を保ちながら、関係性・構図向けのマスク適用設計として整理します。
+
+Thought for 3m 5s
+
+読み直すと、前回の私の回答で足りなかった核心は 「人物関係・構図・役割のような概念は、全 token 一律注入では粗すぎる」 という点です。会話内でも、人物関係スライダーではプロンプト前半に関係性が書かれやすいので、その部分に反映できたほうがよい、という方向に論点が進んでいます。
+
+更新後の結論
+
+AnimaQwenEmbedConceptSlider の次のリファクタリング目標は、単なるコード整理ではなく、token target mask 対応にするのが一番価値が高いです。
+
+現行実装はおおまかに、
+
+guided_hidden = base_hidden + slider_weight * direction
+
+です。
+
+ここに次を足します。
+
+guided_hidden = base_hidden + slider_weight * token_mask * direction
+
+これにより、
+
+画風・色味・全体雰囲気     -> all
+人物関係・役割・構図       -> prefix / range / soft_prefix
+服装・持ち物               -> center / range
+背景・天候・遠景           -> suffix / range
+煙・雨・粒子などのeffect   -> center / suffix / all
+
+のように、slider ごとに「効かせる場所」を変えられます。
+
+重要な設計判断
+1. 既存ノードを直接壊さない
+
+Codex に任せるなら、既存の AnimaQwenEmbedConceptSlider は互換維持したほうがよいです。
+
+理由は、既存 workflow の widgets_values や input 順が壊れる可能性があるからです。したがって理想は次です。
+
+既存:
+AnimaQwenEmbedConceptSlider
+  -> 挙動はそのまま
+  -> 内部的には新しい core 関数を使う
+
+新規:
+AnimaQwenTargetedEmbedConceptSlider
+または
+AnimaQwenEmbedConceptSliderV2
+  -> token mask UI を持つ
+
+既存ノードは target_mode="all" 相当として扱えばよいです。
+
+2. 最初に実装すべき mask は keyword anchor ではない
+
+会話では keyword_anchor も案に出ていますが、これは初期実装には重いです。
+
+理由は、今のノードは CONDITIONING を受け取るだけで、base prompt の raw text や Qwen tokenizer の token 位置を確実に持っていないからです。つまり、
+
+anchor_text = "close friends"
+
+を指定しても、その文字列が hidden state のどの token に対応するかを、このノード単体では安全に判断できません。
+
+なので初期実装はこの順番がよいです。
+
+Phase 1:
+all / prefix / suffix / center / range / soft_prefix_decay
+
+Phase 2:
+base prompt text と tokenizer 情報を渡せる設計にして keyword_anchor
+
+Phase 3:
+複数 anchor / phrase span / attention map 連動
+推奨する V2 ノード仕様
+追加 input
+
+既存 input に加えて、V2 では次を追加します。
+
+target_mode:
+  all
+  prefix
+  suffix
+  center
+  range
+  soft_prefix_decay
+
+target_start_ratio:
+  default 0.0
+  min 0.0
+  max 1.0
+
+target_end_ratio:
+  default 0.35
+  min 0.0
+  max 1.0
+
+target_ratio:
+  default 0.35
+  min 0.01
+  max 1.0
+
+mask_softness:
+  default 0.0
+  min 0.0
+  max 1.0
+
+mask_floor:
+  default 0.0
+  min 0.0
+  max 1.0
+
+mask_rescale:
+  default false
+
+mask_floor はかなり便利です。たとえば prefix に強く効かせつつ、残りにも少しだけ効かせたい場合に使えます。
+
+mask_floor = 0.0
+  -> 指定範囲外は完全に 0
+
+mask_floor = 0.15
+  -> 指定範囲外にも 15% だけ効く
+
+人物関係スライダーでは、完全に prefix のみに閉じるより、mask_floor=0.05〜0.15 くらい残したほうが破綻しにくい可能性があります。
+
+token mask の実装イメージ
+
+core 側にこういう関数を追加するのがよいです。
+
+TOKEN_TARGET_MODES = [
+    "all",
+    "prefix",
+    "suffix",
+    "center",
+    "range",
+    "soft_prefix_decay",
+]
+
+
+def build_token_mask(
+    base_hidden,
+    target_mode="all",
+    target_ratio=0.35,
+    target_start_ratio=0.0,
+    target_end_ratio=1.0,
+    mask_softness=0.0,
+    mask_floor=0.0,
+):
+    batch, seq_len, _ = base_hidden.shape
+    device = base_hidden.device
+
+    pos = torch.linspace(0.0, 1.0, steps=seq_len, device=device)
+
+    if target_mode == "all":
+        weights = torch.ones(seq_len, device=device)
+
+    elif target_mode == "prefix":
+        end = max(0.0, min(1.0, float(target_ratio)))
+        weights = (pos <= end).float()
+
+    elif target_mode == "suffix":
+        start = 1.0 - max(0.0, min(1.0, float(target_ratio)))
+        weights = (pos >= start).float()
+
+    elif target_mode == "center":
+        ratio = max(0.0, min(1.0, float(target_ratio)))
+        start = 0.5 - ratio / 2.0
+        end = 0.5 + ratio / 2.0
+        weights = ((pos >= start) & (pos <= end)).float()
+
+    elif target_mode == "range":
+        start = max(0.0, min(1.0, float(target_start_ratio)))
+        end = max(0.0, min(1.0, float(target_end_ratio)))
+        if end < start:
+            start, end = end, start
+        weights = ((pos >= start) & (pos <= end)).float()
+
+    elif target_mode == "soft_prefix_decay":
+        tau = max(1e-6, float(target_ratio))
+        weights = torch.exp(-pos / tau)
+        weights = weights / weights.max().clamp_min(1e-6)
+
+    else:
+        raise RuntimeError(f"Unsupported target_mode: {target_mode}")
+
+    mask_floor = max(0.0, min(1.0, float(mask_floor)))
+    if mask_floor > 0.0:
+        weights = mask_floor + (1.0 - mask_floor) * weights
+
+    return weights.view(1, seq_len, 1).to(dtype=base_hidden.dtype).expand(batch, -1, -1)
+
+そして適用部はこうです。
+
+direction = build_qwen_direction(...)
+token_mask = build_token_mask(base_hidden, ...)
+guided = base_hidden + float(slider_weight) * token_mask * direction
+
+mean_token_delta の direction は [B, 1, C] なので、token_mask [B, T, 1] と掛けると [B, T, C] に broadcast されます。
+
+aligned_sequence_delta の direction は [B, T, C] なので、同じ mask がそのまま token 別に効きます。
+
+ただし注意点：mask 後の実効強度は下がる
+
+現行の mean_token_delta は全 token に同じ direction を broadcast します。
+
+一方で、たとえば prefix_ratio=0.35 にすると、実際に加算される token 数が減るため、effective_delta_to_base_ratio は下がります。
+
+つまり、同じ slider_weight=1.0 でも、
+
+all              -> 全 token に効く
+prefix 0.35      -> 約 35% の token に効く
+soft_prefix      -> 前半強め、後半弱め
+
+なので、視覚効果は弱く見える場合があります。
+
+そのため debug には次を追加したほうがよいです。
+
+target_mode
+active_token_fraction
+mask_mean
+mask_max
+mask_min
+effective_delta_to_base_ratio_after_mask
+
+特に effective_delta_to_base_ratio_after_mask が重要です。
+
+人物関係スライダー向けの実用設定
+
+人物関係・距離感・役割・構図なら、まずはこのあたりが現実的です。
+
+target_mode: range
+target_start_ratio: 0.05
+target_end_ratio: 0.35
+mask_floor: 0.05
+mask_softness: 0.0
+
+なぜ prefix ではなく range を推すかというと、プロンプト冒頭に
+
+masterpiece, best quality, safe, ...
+
+のような品質タグがある場合、純粋な prefix だと品質タグ側に slider が当たりやすいからです。
+
+人物関係を効かせたいなら、プロンプト構造も少し変えるべきです。
+
+two adult characters with a close familiar relationship,
+standing close together, natural interaction,
+masterpiece, best quality, anime style, ...
+
+または、
+
+[relationship block],
+[subject block],
+[composition block],
+[style block],
+[quality block]
+
+の順にします。
+
+もし品質タグを先頭に置きたいなら、
+
+target_mode: range
+target_start_ratio: 0.08
+target_end_ratio: 0.38
+
+のように、最初の品質タグ部分を少し避けるのがよいです。
+
+スライダー prompt pair の作り方も変えたほうがよい
+
+人物関係スライダーでは、positive / negative concept pair がかなり重要です。
+
+悪い例はこれです。
+
+positive: older sister and younger sister
+negative: unrelated people
+
+これは年齢・人数・関係性・構図が混ざりすぎます。
+
+より良いのは、変えたい軸を絞ることです。
+
+relation_closeness
+positive:
+two adult characters standing close together, familiar relationship, natural mutual interaction, warm closeness
+
+negative:
+two adult characters standing apart, distant relationship, no interaction, emotionally separate
+friendship_intimacy
+positive:
+two adult friends interacting naturally, relaxed friendly closeness, shared attention, comfortable body language
+
+negative:
+two adult strangers not interacting, separate attention, distant body language, no social connection
+protective_relation
+positive:
+one adult character protectively standing near another adult character, caring relationship, attentive posture
+
+negative:
+two adult characters standing independently, no protective gesture, neutral relationship
+
+このように、人数・年齢・服装・画風をなるべく固定して、関係性だけを差分にするのが重要です。
+
+Codex に投げるなら、この指示がよいです
+
+そのまま使える形にすると、こうです。
+
+目的:
+AnimaQwenEmbedConceptSlider に token target mask 機能を追加する。
+ただし既存 node_id / 既存 workflow / 既存 public function の挙動は壊さない。
+
+方針:
+1. 既存 AnimaQwenEmbedConceptSlider はそのまま残す。
+2. core math に token mask を追加する。
+3. 新規 node として AnimaQwenTargetedEmbedConceptSlider を追加する。
+4. 既存 node は target_mode="all" と同じ挙動にする。
+5. V2 node では target_mode / target_ratio / target_start_ratio / target_end_ratio / mask_floor を UI に出す。
+6. keyword_anchor は今回実装しない。将来機能として docs に書く。
+
+実装詳細:
+- qwen_slider_math.py に build_token_mask() を追加。
+- apply_qwen_slider_to_tensor() に optional token_mask または target config を追加。
+- token_mask が None の場合、既存挙動と完全一致させる。
+- mean_token_delta と aligned_sequence_delta の両方で mask が動作するようにする。
+- debug_log に mask summary を追加する。
+
+追加する target_mode:
+- all
+- prefix
+- suffix
+- center
+- range
+- soft_prefix_decay
+
+テスト:
+1. target_mode="all" で既存出力と完全一致する。
+2. prefix mode では prefix token のみ変化する。
+3. suffix mode では suffix token のみ変化する。
+4. center mode では center token のみ変化する。
+5. range mode では start/end ratio 範囲のみ変化する。
+6. soft_prefix_decay は token index が進むほど mask が単調減少する。
+7. mask_floor > 0 のとき範囲外にも floor 分だけ delta が乗る。
+8. mean_token_delta でも aligned_sequence_delta でも shape が正しい。
+9. debug_log=True でも guided output は変わらない。
+10. fp16 / bf16 入力時に dtype/device を保持する。
+
+禁止:
+- 既存 node_id を変更しない。
+- 既存 workflow JSON を壊さない。
+- requirements.txt に依存を追加しない。
+- keyword_anchor を中途半端に実装しない。
+リファクタリングの優先順位
+
+私なら、Codex にはこの順でやらせます。
+
+PR 1: token mask core だけ追加
+- build_token_mask()
+- apply_qwen_slider_to_tensor() の optional mask 対応
+- tests 追加
+- 既存ノード UI は変更しない
+
+ここでは UI を触らず、数学層だけを固めます。
+
+PR 2: V2 ノード追加
+- AnimaQwenTargetedEmbedConceptSlider 追加
+- target_mode 系 input 追加
+- 既存ノードはそのまま
+PR 3: debug 強化
+- mask summary
+- active_token_fraction
+- effective_delta_to_base_ratio_after_mask
+PR 4: docs / workflow 追加
+- relationship slider workflow
+- prefix/range/soft_prefix の比較 workflow
+- docs/token-targeting.md
+PR 5: preset 改修
+- relation 系 preset 追加
+- prompt pair の品質チェック表
+- preset-evaluation.md
+今のリポジトリに対する判断
+
+現行の AnimaQwenEmbedConceptSlider は、すでに「Qwen hidden state に concept delta を足す MVP」としては成立しています。
+
+ただし、会話内容を踏まえると、次の進化はこれです。
+
+before:
+概念方向を作る
+↓
+全 token に均一適用
+
+after:
+概念方向を作る
+↓
+どの token 領域に効かせるかを選ぶ
+↓
+局所的・用途別に適用
+
+この変更により、単なる「雰囲気 slider」から、かなり実用的な Anima prompt intervention tool に近づきます。
+
+特に人物関係スライダーでは、mean_token_delta + all よりも、
+
+mean_token_delta
+normalize_delta: false
+clamp_delta_norm: 10〜25
+target_mode: range
+target_start_ratio: 0.05
+target_end_ratio: 0.35
+mask_floor: 0.05
+slider_weight: -2〜2 sweep
+
+を最初に試すのがよいです。
+
+最終的には、all は画風・色味・質感用、range/prefix は人物関係・構図用、suffix は背景用、という使い分けがこのノードの強みになると思います。

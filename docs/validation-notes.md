@@ -1,6 +1,6 @@
 # AnimaQwenEmbedConceptSlider Validation Notes
 
-最終更新: 2026-05-06
+最終更新: 2026-05-12
 
 ## 目的
 
@@ -34,10 +34,23 @@ direction = Qwen(positive_concept) - Qwen(negative_concept)
   - `presets/expression_sliders.json`
   - `presets/effect_sliders.json`
   - `presets/style_sliders.json`
+  - `presets/relation_sliders.json`
 - example workflows
   - `examples/anima_qwen_embed_concept_slider_default.json`
   - `examples/anima_qwen_embed_concept_slider_debug.json`
   - `examples/anima_qwen_embed_concept_slider_preset.json`
+  - `examples/anima_qwen_target_mask_comparison.json`
+  - `examples/anima_qwen_relation_slider_targeted.json`
+- `Anima Qwen Targeted Embed Concept Slider`
+  - node id: `AnimaQwenTargetedEmbedConceptSlider`
+  - 既存ノード互換を維持したまま token target mask UI を追加します。
+  - target mode:
+    - `all`
+    - `prefix`
+    - `suffix`
+    - `center`
+    - `range`
+    - `soft_prefix_decay`
 
 ## 主要ファイル / documents
 
@@ -46,6 +59,7 @@ direction = Qwen(positive_concept) - Qwen(negative_concept)
   - `AnimaQwenEmbedConceptSlider` and `AnimaQwenSliderPresetLoader` live here.
 - `qwen_slider_math.py`
   - Tensor shape validation, token alignment, delta normalization/clamping, and guided tensor math.
+  - Token target mask construction and masked guided tensor math.
 - `conditioning_utils.py`
   - ComfyUI `CONDITIONING` wrapper handling and debug logging.
 - `preset_loader.py`
@@ -116,6 +130,26 @@ python -m py_compile __init__.py nodes.py conditioning_utils.py qwen_slider_math
 
 直近では unit test は 14 tests OK です。
 
+2026-05-12 の token target mask 追加後:
+
+```powershell
+python -m unittest discover -s tests
+python -m py_compile __init__.py nodes.py conditioning_utils.py qwen_slider_math.py preset_loader.py
+```
+
+結果: 26 tests OK、py_compile OK。
+
+2026-05-12 の V2 workflow 追加後:
+
+```powershell
+python -m unittest discover -s tests
+python -m py_compile __init__.py nodes.py conditioning_utils.py qwen_slider_math.py preset_loader.py
+python -m json.tool examples\anima_qwen_target_mask_comparison.json
+python -m json.tool examples\anima_qwen_relation_slider_targeted.json
+```
+
+結果: 26 tests OK、py_compile OK、追加 workflow JSON OK。全 `examples/*.json` の node/link 参照整合性も OK。
+
 ## 未検証 / 次にやること
 
 - ComfyUI `/object_info` で以下が表示されるか確認する。
@@ -130,6 +164,11 @@ python -m py_compile __init__.py nodes.py conditioning_utils.py qwen_slider_math
 - `clamp_delta_norm` の実用範囲を探る。
   - 候補: `10`, `15`, `25`
 - `debug_log` は常用ではなく検証時のみ有効にする。
+- `AnimaQwenTargetedEmbedConceptSlider` を `/object_info` で確認する。
+- `target_mode=all` と既存ノードの出力が実生成 workflow 上でも一致するか確認する。
+- `range` / `soft_prefix_decay` で人物関係 prompt の sweep を行う。
+- `examples/anima_qwen_target_mask_comparison.json` を読み込み、同 seed で `all` / `range` / `soft_prefix_decay` の差分を確認する。
+- `examples/anima_qwen_relation_slider_targeted.json` を読み込み、`relation:relation_closeness` の正負 sweep を確認する。
 
 ## 判断メモ
 

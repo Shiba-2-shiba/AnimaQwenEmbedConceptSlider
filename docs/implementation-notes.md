@@ -24,8 +24,25 @@ direction = Qwen(positive_concept) - Qwen(negative_concept)
 - tests: tensor math + conditioning wrapper
 - default workflow: `examples/anima_qwen_embed_concept_slider_default.json`
 
+## Token target mask リファクタリング
+
+最終更新: 2026-05-12
+
+既存ノード互換を維持するため、`AnimaQwenEmbedConceptSlider` の schema は変更しない。token 範囲を指定する UI は新規ノード `AnimaQwenTargetedEmbedConceptSlider` に分離する。
+
+core math は次の式に対応した。
+
+```text
+guided_hidden = base_hidden + slider_weight * token_mask * direction
+```
+
+`target_mode=None` または `target_mode="all"` では既存挙動と同じ全体適用になる。`prefix` / `suffix` / `center` / `range` / `soft_prefix_decay` は `build_token_mask()` で `[B, T, 1]` の mask を作り、`mean_token_delta` と `aligned_sequence_delta` の両方に broadcast して適用する。
+
+`keyword_anchor` は未実装。raw prompt text と tokenizer span をこのノード単体では安全に扱えないため、後続設計に分離する。
+
 ## 未検証
 
 - ComfyUI `/object_info`
 - 実際の Anima 生成
 - `mean_token_delta` と `aligned_sequence_delta` の視覚比較
+- `AnimaQwenTargetedEmbedConceptSlider` の ComfyUI 実機表示

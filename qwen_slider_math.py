@@ -3,6 +3,7 @@ import torch
 
 EPS = 1e-6
 DIRECTION_MODES = ["mean_token_delta", "aligned_sequence_delta"]
+TOKEN_TARGET_MODES = ["all", "prefix", "suffix", "center", "range", "soft_prefix_decay"]
 
 
 def ensure_rank3(tensor, name):
@@ -56,6 +57,63 @@ def normalize_or_clamp_delta(delta, normalize_delta=True, clamp_delta_norm=0.0):
         scale = (clamp_delta_norm / norm.clamp_min(EPS)).clamp(max=1.0)
         return delta * scale
     return delta
+
+
+def _clamp_ratio(value, name):
+    value = float(value)
+    if value < 0.0:
+        return 0.0
+    if value > 1.0:
+        return 1.0
+    return value
+
+
+def build_token_mask(
+    base_hidden,
+    target_mode="all",
+    target_ratio=0.35,
+    target_start_ratio=0.0,
+    target_end_ratio=1.0,
+    mask_floor=0.0,
+):
+    base_hidden = ensure_rank3(base_hidden, "base_hidden")
+    if target_mode not in TOKEN_TARGET_MODES:
+        raise RuntimeError(
+            f"Unsupported target_mode: {target_mode}. Expected one of {', '.join(TOKEN_TARGET_MODES)}."
+        )
+
+    batch_size, seq_len, _ = base_hidden.shape
+    pos = torch.linspace(0.0, 1.0, steps=seq_len, dtype=base_hidden.dtype, device=base_hidden.device)
+
+    if target_mode == "all":
+        weights = torch.ones(seq_len, dtype=base_hidden.dtype, device=base_hidden.device)
+    elif target_mode == "prefix":
+        end = _clamp_ratio(target_ratio, "target_ratio")
+        weights = (pos <= end).to(dtype=base_hidden.dtype)
+    elif target_mode == "suffix":
+        start = 1.0 - _clamp_ratio(target_ratio, "target_ratio")
+        weights = (pos >= start).to(dtype=base_hidden.dtype)
+    elif target_mode == "center":
+        ratio = _clamp_ratio(target_ratio, "target_ratio")
+        start = 0.5 - ratio / 2.0
+        end = 0.5 + ratio / 2.0
+        weights = ((pos >= start) & (pos <= end)).to(dtype=base_hidden.dtype)
+    elif target_mode == "range":
+        start = _clamp_ratio(target_start_ratio, "target_start_ratio")
+        end = _clamp_ratio(target_end_ratio, "target_end_ratio")
+        if end < start:
+            start, end = end, start
+        weights = ((pos >= start) & (pos <= end)).to(dtype=base_hidden.dtype)
+    else:
+        tau = max(EPS, _clamp_ratio(target_ratio, "target_ratio"))
+        weights = torch.exp(-pos / tau)
+        weights = weights / weights.max().clamp_min(EPS)
+
+    mask_floor = _clamp_ratio(mask_floor, "mask_floor")
+    if mask_floor > 0.0:
+        weights = mask_floor + (1.0 - mask_floor) * weights
+
+    return weights.view(1, seq_len, 1).expand(batch_size, -1, -1)
 
 
 def build_qwen_direction(
@@ -112,6 +170,11 @@ def apply_qwen_slider_to_tensor(
     normalize_delta=True,
     delta_scale=1.0,
     clamp_delta_norm=0.0,
+    target_mode=None,
+    target_ratio=0.35,
+    target_start_ratio=0.0,
+    target_end_ratio=1.0,
+    mask_floor=0.0,
     return_direction=False,
 ):
     base = ensure_rank3(base, "base_hidden")
@@ -129,7 +192,18 @@ def apply_qwen_slider_to_tensor(
         direction, raw_delta = direction_result
     else:
         direction = direction_result
-    guided = base + float(slider_weight) * direction
+    applied_direction = direction
+    if target_mode is not None and target_mode != "all":
+        token_mask = build_token_mask(
+            base,
+            target_mode=target_mode,
+            target_ratio=target_ratio,
+            target_start_ratio=target_start_ratio,
+            target_end_ratio=target_end_ratio,
+            mask_floor=mask_floor,
+        )
+        applied_direction = token_mask * direction
+    guided = base + float(slider_weight) * applied_direction
     if return_direction:
         return guided, direction, raw_delta
     return guided

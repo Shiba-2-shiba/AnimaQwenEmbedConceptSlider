@@ -5,7 +5,7 @@ from preset_loader import get_categories, get_preset, get_slider_names, load_pre
 
 class PresetLoaderTest(unittest.TestCase):
     def test_loads_expected_categories(self):
-        self.assertEqual(get_categories(), ["face", "expression", "effect", "style"])
+        self.assertEqual(get_categories(), ["face", "expression", "effect", "style", "relation"])
 
     def test_loads_at_least_ten_presets(self):
         total = sum(len(entries) for entries in load_presets().values())
@@ -15,6 +15,7 @@ class PresetLoaderTest(unittest.TestCase):
         names = get_slider_names()
         self.assertIn("face:mature_face", names)
         self.assertIn("effect:smoke_density", names)
+        self.assertIn("relation:relation_closeness", names)
 
     def test_get_preset_by_category_and_name(self):
         preset = get_preset("face", "mature_face")
